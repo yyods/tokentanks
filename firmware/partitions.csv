@@ -1,0 +1,13 @@
+# Programs must end below 0x1000000 (16 MB). Above that, only data that is read and written, never mapped.
+# Name,   Type, SubType,  Offset,    Size
+nvs,      data, nvs,      0xA000,    0x16000
+otadata,  data, ota,      0x20000,   0x2000
+coredump, data, coredump, 0x30000,   0x50000
+# An update goes into the slot that is not in use, and its reporters into the partition for that slot (main/update.h).
+# The load test writes to the last 512 kB of programs_1
+ota_0,    app,  ota_0,    0x100000,  3M
+ota_1,    app,  ota_1,    0x400000,  3M
+programs_1, data, undefined, 0x700000, 9M
+history,  data, littlefs, 0x1000000, 8M
+# The reporters of ota_0 (tools\build_reporter.ps1)
+programs, data, undefined, 0x1800000, 8M

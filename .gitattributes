@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.bin binary
+*.der binary
+*.png binary
+*.syso binary
+*.tokentanks binary
+*.ttf binary

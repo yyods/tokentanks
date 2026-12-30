@@ -1,0 +1,4 @@
+# Added to sdkconfig.defaults for debug builds: tools\idf.ps1 build
+CONFIG_TOKENTANKS_DEBUG=y
+# The display test (display.c) must also run while flash is written
+CONFIG_GPTIMER_ISR_CACHE_SAFE=y

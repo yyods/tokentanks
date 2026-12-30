@@ -1,0 +1,31 @@
+# Private or local-only: never commit
+backup/
+local/
+.claude/settings.local.json
+*.local
+*.local.*
+!.claude/settings.json
+# A backup of the flash holds the Wi-Fi password and keys, wherever it is
+*.bin
+*.pem
+
+# Everybody makes their own (tools/make_update.py)
+/firmware/main/update_key.der
+
+# ESP-IDF build output
+build/
+sdkconfig
+sdkconfig.old
+managed_components/
+
+# Reporter build output
+/reporter/dist/
+/update/
+*.exe
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+__pycache__/

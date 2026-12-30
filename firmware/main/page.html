@@ -1,0 +1,844 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#0f1113">
+<title>TokenTanks settings</title>
+<link rel="icon"
+    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'><rect width='4' height='4' rx='1' fill='%2314283f'/><path d='M0 2h4v1a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1' fill='%23338ced'/></svg>">
+<!--
+    The settings page (PRD 6.4). The panel hands it out as it is, so everything is in this file, and nothing comes from
+    elsewhere. It asks the panel for its state every 3 seconds and draws the answer. A change is a message to the panel, and
+    the answer to that is the new state (server.c, report.c, page.c).
+-->
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+html { background: #0f1113; color-scheme: dark; overflow-anchor: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+    max-width: 520px; margin: auto; padding: 28px 16px 36px;
+    color: #f2f2f2; font: 16px/1.45 Inter, system-ui, sans-serif; overflow-wrap: anywhere; text-wrap: pretty;
+}
+main, section, .stack { display: grid; grid-template-columns: minmax(0, 1fr); }
+main { gap: 20px; }
+section { gap: 10px; }
+.stack { gap: 12px; }
+.list { gap: 8px; }
+ol, ul { list-style: none; }
+h1 { font-size: 32px; font-weight: 500; line-height: 1.25; }
+h2 { font-size: 20px; font-weight: 500; }
+h3 { font-size: 16px; font-weight: 500; }
+code { display: inline-block; font: 14px/1.5 ui-monospace, Consolas, monospace; -webkit-user-select: all; user-select: all; }
+b { color: #f2f2f2; font-weight: 500; }
+a { color: #9dc8f7; }
+.top { color: #b0b5ba; font-size: 15px; }
+.soft { color: #b0b5ba; }
+.small { color: #a8a8a8; font-size: 14px; }
+.problem, #odd { color: #ffd0d0; }
+progress { width: 100%; height: 12px; accent-color: #338ced; }
+[role]:empty { position: absolute; }  /* a message that is not there yet takes no room, but a screen reader watches it */
+
+button {
+    min-width: 44px; min-height: 48px; padding: 8px 16px; border: 0; border-radius: 8px;
+    background: #2d3238; color: #f2f2f2; font: inherit; cursor: pointer; touch-action: manipulation;
+}
+button:disabled { opacity: .35; cursor: default; }
+@media (hover: hover) { button:enabled:hover { filter: brightness(1.2); } }
+button.quiet { padding: 8px 6px; background: none; color: #9dc8f7; }
+input, select {
+    display: block; width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid #757c84; border-radius: 8px;
+    background: #0f1113; color: #f2f2f2; font: inherit;
+}
+select {
+    padding-right: 36px; appearance: none;
+    background: #0f1113 no-repeat right 14px center / 12px
+        url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'><path d='M1 1l5 5 5-5' fill='none' stroke='%23b0b5ba' stroke-width='2'/></svg>");
+}
+input::placeholder { color: #a8a8a8; opacity: 1; }
+label input, label select { margin-top: 6px; }
+input[type=range] { padding: 0; border: 0; background: none; accent-color: #338ced; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+:focus-visible { outline: 2px solid #9dc8f7; outline-offset: 2px; }
+
+#silent { position: fixed; top: 0; left: 0; right: 0; z-index: 1; background: #4a1d1e; color: #ffd0d0; text-align: center; }
+#silent:not(:empty) { padding: 14px 16px; }
+#pin { max-width: 200px; font-size: 24px; letter-spacing: 6px; }
+
+#preview {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 14px 6px 18px;
+    border-radius: 12px; background: #000; text-align: center;
+}
+#preview li { padding: 0 4px; }
+#preview .label { overflow: hidden; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
+#preview .number { min-height: 36px; font-size: 24px; font-weight: 500; }
+.tank {
+    position: relative; width: 60px; height: 76px; margin: 4px auto 0; border-radius: 6px;
+    background: linear-gradient(to top, var(--full) var(--level), var(--rest) 0);
+    forced-color-adjust: none; /* the contrast themes of Windows would leave nothing of it */
+}
+.line {
+    position: absolute; left: -4px; right: -4px; bottom: calc(var(--line) - 1.5px); height: 3px;
+    border-radius: 2px; background: #f2f2f2; box-shadow: 0 0 0 1px #000;
+}
+.blue { --full: #338ced; --rest: #14283f; }
+.amber { --full: #fbb315; --rest: #3b2d0d; }
+.red { --full: #dc3c3d; --rest: #3d1a1b; }
+.gray { --full: #757c84; --rest: #2a2e33; }
+.outline .tank { border: 2px dashed #4a5057; background: none; }
+.free .label { color: #8d949b; }
+
+.card { padding: 12px 8px 12px 16px; border-radius: 12px; background: #1b1f23; }
+.head { display: flex; align-items: center; gap: 4px; }
+.who { flex: 1; min-width: 0; }
+.who div { display: flex; align-items: center; gap: 8px; }
+.who .label { overflow: hidden; font-size: 18px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.new { flex: none; padding: 1px 8px; border-radius: 10px; background: #173a61; color: #cce3fd; font-size: 14px; }
+.card .problem { margin-top: 8px; }
+.arrow { padding: 0; font-size: 18px; }
+.main { flex: none; min-width: 52px; }  /* "Edit" and "Done" take the same room */
+.address { display: inline-block; }  /* begins a new line if it does not fit */
+.open { padding: 12px 8px 4px 0; }
+.remove { margin-top: 8px; background: #4a1d1e; color: #ffd0d0; }
+
+.box { padding: 16px; border-radius: 12px; background: #1b1f23; }
+#tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 10px; background: #0f1113; }
+#tabs button { flex: 1 0 auto; padding: 4px 8px; background: none; color: #b0b5ba; font-size: 14px; }
+#tabs [aria-selected=true] { background: #2d3238; color: #f2f2f2; }
+#command { padding: 12px; border-radius: 8px; background: #0f1113; white-space: pre-wrap; word-break: break-all; }
+#computers li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 6px 0; }
+#computers .ago { flex: none; }
+</style>
+</head>
+<body>
+<p id="silent" role="status"></p>
+<p class="top">TokenTanks settings</p>
+
+<main id="ask" hidden>
+    <h1><label for="pin">Enter the PIN</label></h1>
+    <p id="where" class="soft">Hold the panel's home screen for 3 seconds. The PIN stands beside the code.</p>
+    <input id="pin" inputmode="numeric" autocomplete="off" aria-describedby="where" oninput="typePin(this)">
+    <p class="problem" role="alert"></p>
+</main>
+
+<main id="settings" hidden>
+    <h1>Accounts</h1>
+    <section>
+        <ol id="preview">
+            <template><li><p class="label"></p><p class="number"></p><div class="tank"><div class="line" role="img"></div></div></li></template>
+        </ol>
+        <p class="small">This is how the panel looks now.</p>
+    </section>
+
+    <div id="cards" class="stack list">
+        <template><div class="card part" role="group">
+            <div class="head">
+                <div class="who">
+                    <div><p class="label"></p><p class="new">New</p></div>
+                    <p class="small">
+                        <span class="plan"></span> <span class="address"><span class="user"></span><wbr><span class="host"></span></span>
+                    </p>
+                </div>
+                <button class="up arrow" aria-label="Move up" onclick="move(this, -1)">↑</button>
+                <button class="down arrow" aria-label="Move down" onclick="move(this, 1)">↓</button>
+                <button class="main quiet" aria-expanded="false" onclick="edit(this)">Edit</button>
+            </div>
+            <p class="problem" role="alert"></p>
+            <div class="open stack" hidden>
+                <label>Name on the panel
+                    <input maxlength="12" autocomplete="off" enterkeyhint="done"
+                        onblur="rename(this)" onkeydown="if (event.key === 'Enter') this.blur()">
+                </label>
+                <p class="note small"></p>
+                <div class="stack list">
+                    <button aria-live="polite" onclick="if (sure(this, 'Clear? Press again')) change(this, () => ({do: 'clear'}))">Clear this week</button>
+                    <p class="small">Forgets this week's readings, for example after a report with a wrong name.</p>
+                </div>
+                <button class="remove" onclick="change(this, () => ({do: 'place', place: null}))">Remove</button>
+            </div>
+        </div></template>
+    </div>
+
+    <section id="gone">
+        <h2>Removed</h2>
+        <div id="removed" class="stack list">
+            <template><div class="card part" role="group">
+                <div class="head">
+                    <div class="who">
+                        <p class="label"></p>
+                        <p class="small">
+                            <span class="plan"></span> <span class="address"><span class="user"></span><wbr><span class="host"></span></span>
+                        </p>
+                    </div>
+                    <button class="main quiet" onclick="change(this, () => ({do: 'place', place: state.places - 1}))">Add back</button>
+                </div>
+                <p class="problem" role="alert"></p>
+            </div></template>
+        </div>
+        <p class="small">Their reports still arrive and are kept.</p>
+    </section>
+
+    <section>
+        <h2>Add an account</h2>
+        <div id="room" class="box stack soft">
+            <p><b>Claude:</b> Sign in with Claude Code on a computer that is set up.</p>
+            <p><b>OpenAI:</b> Sign in with Codex on a computer that is set up.</p>
+            <p>The account then appears here by itself, within about 10 minutes. If that computer already has a Claude account, another one needs
+                <a href="https://github.com/yyods/tokentanks#more-than-one-claude-account" target="_blank" rel="noreferrer">a folder of its own</a>.</p>
+        </div>
+        <p id="full" class="box soft">All four places are in use. Remove an account to make room for another.</p>
+    </section>
+
+    <section>
+        <h2>Set up a computer</h2>
+        <div class="box stack">
+            <div id="tabs" role="tablist" aria-label="System of the computer" onkeydown="turnTab(event)">
+                <button role="tab" onclick="openTab(this)">Windows</button>
+                <button role="tab" onclick="openTab(this)">Mac</button>
+                <button role="tab" onclick="openTab(this)">Linux</button>
+                <button role="tab" onclick="openTab(this)">Workstation over SSH</button>
+                <button role="tab" onclick="openTab(this)">Always-on server</button>
+            </div>
+            <p id="missing" role="status"></p>
+            <div id="ready" role="tabpanel" class="stack">
+                <label id="over"><span id="which"></span>, as you type it after ssh
+                    <input id="station" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" oninput="drawCommand()">
+                </label>
+                <label>Its name on the panel (optional)
+                    <input id="called" autocomplete="off" spellcheck="false" oninput="drawCommand()">
+                </label>
+                <p id="odd" role="alert"></p>
+                <p id="how"></p>
+                <code id="command"></code>
+                <button id="copy" aria-live="polite" onclick="copy(this)">Copy the command</button>
+                <p class="small">It installs the reporter in the folder .tokentanks, adds it to the status line of Claude Code, and starts it
+                    <span id="when"></span>. To undo that<span id="there"></span>: <code>~/.tokentanks/tokentanks-reporter remove</code></p>
+            </div>
+        </div>
+        <div id="server" class="box stack part" hidden>
+            <h3>The panel's server</h3>
+            <p><b id="far"></b><br><span id="reached" class="soft"></span></p>
+            <button class="remove" aria-live="polite" onclick="if (sure(this, 'Stop? Press again')) change(this, () => ({do: 'no server'}))">Do not use it any more</button>
+            <p class="small">The panel then does not call it. The reporter stays there until you type on it: <code>~/.tokentanks/tokentanks-reporter remove</code></p>
+            <p class="problem" role="alert"></p>
+        </div>
+        <div class="box stack list">
+            <h3>Computers that have reported</h3>
+            <ul id="computers"><template><li><span class="name"></span> <span class="ago small"></span></li></template></ul>
+            <p id="none" class="soft">None yet. A computer appears here as soon as its first report has arrived.</p>
+        </div>
+    </section>
+
+    <section>
+        <h2>Time zone</h2>
+        <div class="box stack part">
+            <select id="zone" aria-label="Time zone" onchange="choose(this.value)"></select>
+            <p id="clock" class="soft"></p>
+            <button id="own" onclick="choose(own)"></button>
+            <p class="problem" role="alert"></p>
+        </div>
+    </section>
+
+    <section>
+        <h2>Light at night</h2>
+        <div class="box stack part">
+            <div class="pair">
+                <label>Dim from <select id="from" onchange="dim(this)"></select></label>
+                <label>Until <select id="until" onchange="dim(this)"></select></label>
+            </div>
+            <label>Light <input id="light" type="range" min="1" max="10" ontouchstart="this.landed = true" oninput="slide(this)"
+                onchange="if (night.light?.waits) dim(this)" onpointercancel="delete night.light, this.value = state.night.light"></label>
+            <p class="small">The panel shows each step of the light for 5 seconds. With the light at the right end, or the same time twice, it
+                never gets dim. On the panel itself: hold a finger on its home screen for 3 seconds, then tap "Light at night".</p>
+            <p class="problem" role="alert"></p>
+        </div>
+    </section>
+
+    <section>
+        <h2>Device key</h2>
+        <div class="box stack part">
+            <p class="soft">With this key, computers may send reports. Replace it if a stranger may have seen it. Then every computer needs
+                the command above again, but not the panel's server.</p>
+            <button aria-live="polite" onclick="if (sure(this, 'Replace? Press again')) change(this, () => ({do: 'new key'}))">Replace the key</button>
+            <p class="problem" role="alert"></p>
+            <p id="replaced" role="status"></p>
+        </div>
+    </section>
+
+    <section>
+        <h2>Update</h2>
+        <div class="box stack part">
+            <p class="soft">The name of an update ends with .tokentanks. Accounts and settings stay as they are. The computers keep their reporter until they get the command above again.</p>
+            <p id="update" role="status"></p>
+            <progress id="done" max="100" aria-label="How much of it is done" hidden></progress>
+            <button id="pick" onclick="$('file').click()">Choose an update</button>
+            <input id="file" type="file" hidden onchange="sendFile(this)">
+            <p class="problem" role="alert"></p>
+        </div>
+    </section>
+
+    <p id="version" class="small"></p>
+</main>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const SILENT = 'The panel does not answer. Trying again.';
+
+let kept = {};                      // what stays in this browser. If it keeps nothing, the page asks for the PIN each time
+try { localStorage.pin ??= ''; kept = localStorage; } catch { }
+let pin = kept.pin ?? '';
+let state;                          // the panel's last answer
+let busy = null;                    // the question that the panel has not answered yet
+let heard = 0;                      // when it last answered
+
+// ---- Asking the panel ----
+
+// Asks for the state, or makes a change. The panel gets one question after the other, so a change is a function that is called
+// when its turn comes. It may find that there is nothing left to do. Returns the problem, or nothing
+async function ask(change) {
+    while (busy) await busy;
+    if (!pin) return 'The PIN is missing.'; // the one before was wrong, and the page asks for it
+    const message = change?.();
+    if (change && !message) return '';
+    busy = send(message);
+    try { return await busy; } finally { busy = null; }
+}
+
+async function send(message) {
+    const asked = pin;
+    let status = 0, answer = {problem: SILENT};
+    try {
+        const response = await fetch('/api/v1/settings', {method: message ? 'POST' : 'GET', headers: {'X-Pin': pin},
+            body: message && JSON.stringify({v: 1, ...message}), signal: AbortSignal.timeout(5000)});
+        answer = await response.json();
+        status = response.status;
+    } catch { } // no answer, or none from a panel
+    if (pin !== asked) return answer.problem; // another one was given meanwhile, and the next question has that
+    const over = status === 200 && state?.update.step === 'trying' && answer.update.step !== 'trying'; // a trial, so it takes changes again
+    let again = over || $('silent').textContent || $('settings').hidden; // it was silent before, or wanted the PIN
+    if (status) heard = Date.now();
+    put($('silent'), status || updating() && Date.now() - heard < 180000 ? '' : SILENT); // an update starts the panel twice
+    if (status) for (const p of document.querySelectorAll('.problem')) if (over || p.textContent === SILENT) put(p, ''), again = true;
+    if (status === 401) delete kept.pin;
+    if (status === 401 || status === 429) askPin(answer.problem);
+    if (status !== 200) return answer.problem;
+    if (state && state.software !== answer.software) { // so it has another page
+        if (answer.update.step !== 'trying' || $('settings').hidden) return location.reload();
+        state.update = answer.update; // it soon starts again, perhaps with the version before, so this page stays that long
+        if (again) sendNames();
+        return drawUpdate();
+    }
+    if (state && state.key !== answer.key) put($('replaced'), 'The key is new. Set up every computer again with the command above, but not the panel\'s server.');
+    state = answer;
+    $('ask').hidden = true;
+    $('settings').hidden = false;
+    message ? draw() : stay(draw);
+    if (again) sendNames();
+    return '';
+}
+
+// Those in open fields: perhaps they could not be saved
+function sendNames() {
+    for (const input of document.querySelectorAll('.open input:not(:focus)')) rename(input);
+}
+
+function look() {
+    if (pin && !busy && !document.hidden) ask();
+}
+
+function askPin(problem) {
+    pin = '';
+    $('settings').hidden = true;
+    $('ask').hidden = false;
+    put($('ask').querySelector('.problem'), problem);
+    $('pin').value = '';
+    $('pin').focus();
+}
+
+function typePin(input) {
+    put($('ask').querySelector('.problem'), '');
+    input.value = input.value.replace(/\D/g, '').slice(0, 6);
+    if (input.value.length < 6) return;
+    pin = kept.pin = input.value;
+    ask();
+}
+
+// The code on the panel is the address of this page with # and the PIN. It must not stay in the address bar
+function takePin() {
+    const [, given] = location.hash.match(/^#(\d{6})$/) ?? [];
+    if (given) pin = kept.pin = given;
+    if (location.hash) history.replaceState(null, '', location.pathname);
+    if (pin) ask();
+    else askPin('');
+}
+
+// ---- Presses ----
+
+// Two presses within half a second are one: after the first, another account's button may stand there. Both count if the second is
+// at another place, or a key on an arrow (detail is 0 for keys), because the focus goes along with the account
+let pressed = {};
+addEventListener('click', event => {
+    const other = event.detail ? Math.hypot(event.x - pressed.x, event.y - pressed.y) > 30 : event.target.matches('.arrow');
+    if (event.timeStamp - pressed.timeStamp < 500 && !other) event.stopPropagation();
+    pressed = event;
+}, true);
+onkeydown = event => { if (event.repeat && event.key === 'Enter') event.preventDefault(); }; // a key that is held down is one press
+
+// ---- Changes ----
+
+const problemOf = e => e.closest('.part').querySelector('.problem'); // the line for it
+
+// Tells the panel one change and shows its problem beside the button. True: it is done
+async function change(button, what) {
+    const account = button.closest('.card')?.thing, focused = document.activeElement === button;
+    for (const p of document.querySelectorAll('#removed .problem')) put(p, ''); // perhaps the panel was full
+    put(problemOf(button), $('silent').textContent);
+    const problem = await ask(() => what() && {...what(), provider: account?.provider, account: account?.account});
+    put(problemOf(button), pin ? problem : '');
+    if (focused && account && (button.disabled || !button.isConnected)) // the focus stays with the account
+        document.querySelector(`#cards [data-id=${account.id}] .main, #removed [data-id=${account.id}] .main`)?.focus({preventScroll: true});
+    return !problem;
+}
+
+// Counted from where the account is when its turn comes, so two quick presses of a key are two places
+function move(button, step) {
+    change(button, () => !button.disabled && {do: 'place', place: state.accounts.indexOf(button.closest('.card').thing) + step});
+}
+
+// Perhaps only the panel's answer got lost. A list with the focus is never drawn again, so it would go on showing the old value
+function undo(input, value) {
+    input.value = value;
+    if (input.options) input.blur();
+}
+
+const written = input => input.value.trim().normalize(); // a pasted é can be two signs, and the panel knows it only as one
+
+// True: the panel has the name that stands in this field
+async function rename(input) {
+    const what = () => written(input) !== input.shown && {do: 'rename', name: written(input)};
+    if (what()) return change(input, what);
+    put(problemOf(input), '');
+    return true;
+}
+
+async function edit(button) {
+    const open = button.closest('.card').querySelector('.open'), input = open.querySelector('input'), closes = !open.hidden;
+    input.blur();
+    if (closes && !await rename(input)) return;
+    open.hidden = closes;
+    button.ariaExpanded = !closes;
+    button.textContent = closes ? 'Edit' : 'Done';
+}
+
+// What cannot be undone needs two presses. True: this was the second
+function sure(button, question) {
+    const again = button.textContent === question;
+    clearTimeout(button.timer);
+    button.usual ??= button.textContent;
+    button.textContent = again ? button.usual : question;
+    if (!again) button.timer = setTimeout(() => button.textContent = button.usual, 5000);
+    return again;
+}
+
+async function choose(zone) {
+    const last = () => $('zone').wanted === zone; // with the arrow keys, many zones go by, and only the last one counts
+    const focused = document.activeElement;
+    $('zone').value = $('zone').wanted = zone;
+    const done = await change($('zone'), () => last() && {do: 'zone', zone, rule: rules[zone]});
+    if (!done && last()) undo($('zone'), state.zone);
+    if (focused.hidden) $('zone').focus(); // it was the button "Use ...", which has gone
+}
+
+const night = {}; // what was moved here of the light at night, until the panel has it
+
+// A thumb that scrolls the page can land on the slider, and moves it, too, until the browser notices and sends a pointercancel. So the
+// step where it lands is sent only when it slides on or is lifted (onchange)
+function slide(input) {
+    if (!input.landed) return dim(input);
+    input.landed = false;
+    night.light = {value: Number(input.value), waits: true};
+}
+
+// Only what was moved is sent. The rest may have changed on the panel meanwhile
+async function dim(input) {
+    const {id} = input, mine = night[id] = {value: Number(input.value)};
+    const done = await change(input, () => night[id] === mine && {do: 'night', [id]: mine.value}); // while it slides, only the last step counts
+    if (night[id] !== mine) return;
+    delete night[id];
+    if (!done) undo(input, state.night[id]);
+}
+
+// ---- An update ----
+
+let sent = null;                    // while a file is being sent: so many percent have arrived
+let unsent = '';                    // why that did not work
+const updating = () => ['installing', 'trying'].includes(state?.update.step);
+
+async function sendFile(input) {
+    const [file] = input.files;
+    if (!file) return;
+    sent = 0, unsent = '', drawUpdate();
+    unsent = await sendAll(file);
+    input.value = ''; // so that the same file can be chosen again
+    await ask();
+    sent = null, drawUpdate();
+}
+
+// Each answer says which byte the panel wants next. After a new start of the panel, that is the first one. Returns the problem, or nothing
+async function sendAll(file) {
+    let data, at = 0, misses = 0, anew = 0;
+    try { data = await file.arrayBuffer(); } catch { return 'This device cannot read the file. If it is in a cloud, download it first.'; }
+    do {
+        try {
+            const response = await fetch(`/api/v1/update?at=${at}&of=${data.byteLength}`, {method: 'POST', headers: {'X-Pin': pin},
+                body: data.slice(at, at + 16384), signal: AbortSignal.timeout(10000)});
+            const answer = await response.json();
+            if (answer.problem) return answer.problem;
+            if (answer.at < at && ++anew === 3) return 'The panel had to begin again three times. If another page is sending an update, too, close it. Then choose the file again.';
+            at = answer.at, misses = 0;
+            sent = Math.floor(100 * at / data.byteLength), drawUpdate();
+        } catch {
+            if (++misses === 20) return 'The panel does not answer any more. Choose the file again.';
+            await new Promise(done => setTimeout(done, 1000));
+        }
+    } while (at < data.byteLength);
+    return '';
+}
+
+function drawUpdate() {
+    const {step, percent, version, problem} = state.update;
+    if (updating()) unsent = ''; // by now, the panel has newer words
+    put($('update'), sent !== null ? 'Sending the update. Keep this page open until all of it has arrived.' : {
+        installing: `The panel is installing version ${version}. Then it starts again. That takes up to 5 minutes, and you can close this page.`,
+        trying: 'The panel is trying the new version. If it does not work, the panel goes back to the one before by itself.',
+        done: 'The update is installed.',
+    }[step] ?? '');
+    $('done').hidden = sent === null && step !== 'installing';
+    $('done').value = sent ?? percent;
+    $('pick').disabled = sent !== null || updating();
+    put(problemOf($('pick')), $('pick').disabled ? '' : unsent || problem);
+}
+
+// ---- Drawing ----
+
+// What has not changed is left alone, so that a person can select it
+function put(e, text) {
+    if (e.textContent !== text) e.textContent = text;
+}
+
+// Shows an element for each thing. One that is there already stays, with the focus and with what a person does in it
+function list(parent, things, drawOne) {
+    const [template, ...old] = parent.children;
+    const all = things.map((thing, i) => {
+        const e = old.find(e => e.dataset.id === thing.id) ?? template.content.firstElementChild.cloneNode(true);
+        e.dataset.id = thing.id;
+        e.thing = thing;
+        drawOne(e, thing, i);
+        return e;
+    });
+    for (const e of old) if (!all.includes(e)) e.remove();
+    parent.hidden = !all.length;
+    if (all.every((e, i) => parent.children[i + 1] === e)) return;
+    const held = all.findIndex(e => e.contains(document.activeElement)); // it would lose the focus, so the others are moved around it
+    all.forEach((e, i) => i < held ? all[held].before(e) : i > held && parent.append(e));
+}
+
+// A new card must not push away what a person sees: the field with the cursor, or the middle of the window, stays in its place.
+// Not every browser can do that by itself, so overflow-anchor is off, and all of them leave it to this
+function stay(draw) {
+    const place = e => e.getBoundingClientRect(), all = [...document.querySelectorAll('.card, section > *')];
+    const seen = document.querySelector('input:focus') ?? (scrollY && all.find(e => place(e).bottom > innerHeight / 2));
+    const before = seen && place(seen).top;
+    draw();
+    const moved = seen?.isConnected ? place(seen).top - before : 0;
+    if (moved) scrollBy(0, moved);
+}
+
+function draw() {
+    const {accounts, places, computers} = state;
+    for (const a of accounts) a.id = a.provider + '-' + a.account;
+    for (const c of computers) c.id = c.name;
+    const on = accounts.filter(a => a.on_panel), off = accounts.filter(a => !a.on_panel);
+    const free = {label: 'Free', look: 'outline free', number: '', level: 0, line: -1};
+    list($('preview'), Array.from({length: places}, (_, i) => ({...on[i] ?? free, id: String(i)})), drawColumn);
+    list($('cards'), on, drawCard);
+    list($('removed'), off, drawAccount);
+    $('gone').hidden = !off.length;
+    $('room').hidden = on.length === places;
+    $('full').hidden = on.length < places;
+    drawCommand();
+    $('server').hidden = !state.server;
+    put($('far'), state.server?.name ?? '');
+    put($('reached'), state.server?.open ? 'It is connected.' : state.server?.text ?? '');
+    list($('computers'), computers, (e, c) => {
+        put(e.querySelector('.name'), c.name);
+        put(e.querySelector('.ago'), c.ago);
+    });
+    $('none').hidden = computers.length > 0;
+    if (document.activeElement !== $('zone')) $('zone').value = state.zone; // the list may be open
+    put($('clock'), state.clock ? `The panel shows ${state.clock}.` : 'The panel does not know the time yet.');
+    $('own').hidden = own === state.zone || !rules[own];
+    for (const id in state.night) if (id === 'light' || document.activeElement !== $(id)) $(id).value = night[id]?.value ?? state.night[id];
+    put($('version'), `TokenTanks ${state.software}, http://${state.address}`);
+    drawUpdate();
+}
+
+function drawColumn(e, a) {
+    const line = e.querySelector('.line');
+    put(e.querySelector('.label'), a.label);
+    put(e.querySelector('.number'), a.look.startsWith('outline') ? a.number : a.number + '%');
+    e.className = a.look;
+    e.style.setProperty('--level', a.level + '%');
+    e.style.setProperty('--line', a.line + '%');
+    line.hidden = a.line < 0;
+    line.ariaLabel = `${a.line}% of the time left`;
+}
+
+function drawAccount(e, a) {
+    e.ariaLabel = a.label;
+    put(e.querySelector('.label'), a.label);
+    const [user, ...host] = a.email.split(/(?=@)/); // a long address can break before its @
+    put(e.querySelector('.plan'), a.plan && a.email ? a.plan + ',' : a.plan);
+    put(e.querySelector('.user'), user);
+    put(e.querySelector('.host'), host.join(''));
+}
+
+function drawCard(e, a, i) {
+    const input = e.querySelector('input'), up = e.querySelector('.up'), down = e.querySelector('.down');
+    drawAccount(e, a);
+    e.querySelector('.new').hidden = !a.new;
+    put(e.querySelector('.note'), a.note);
+    up.disabled = i === 0;
+    down.disabled = !state.accounts[i + 1]?.on_panel;
+    input.placeholder = a.email;
+    if (input.shown !== a.name && input !== document.activeElement) input.value = a.name; // `shown`: the name that the field began with
+    if (written(input) === a.name) input.shown = a.name;
+}
+
+// ---- Setting up a computer ----
+
+// curl's y30: it gives up when nothing arrives for 30 seconds. The panel serves one computer after the other. On Windows, curl cannot
+// write to a path with, say, Thai letters, so the command goes to the folder first, and ends if there can be none (-ea 1)
+const systems = {
+    'Windows': {
+        needs: ['windows-amd64'], how: 'Open Terminal or PowerShell and paste this:',
+        command: (at, key, called, sum) => String.raw`pushd (mkdir "$HOME\.tokentanks" -Force -ea 1); curl.exe -fsSy30 -o new.exe http://${at}:81/windows-amd64; `
+            + String.raw`if ((Get-FileHash new.exe -ea 0).Hash -eq '${sum}') { .\new.exe setup http://${at} ${key}${called} } `
+            + `else { 'The download did not work. This computer has to be in the same network as the panel. If it is, copy the command again.' }; popd`,
+    },
+    'Mac': {
+        needs: ['darwin-arm64', 'darwin-amd64'], how: 'Open Apple\'s own Terminal, not the one in VS Code, and paste this. If macOS blocks that, choose "Paste Anyway":',
+        // rm: macOS can end a program that is written into a file from which another one has run.
+        // sysctl: a Terminal that runs under Rosetta would take a new Mac for an old one
+        command: (at, key, called, arm, intel) => `sh -c 'cd; mkdir -p .tokentanks; cd .tokentanks && rm -f new && `
+            + `case $(sysctl -n hw.optional.arm64 2>/dev/null) in 1) s=arm64 h=${arm};; *) s=amd64 h=${intel};; esac && `
+            + `curl -fsSy30 --connect-timeout 9 -o new http://${at}:81/darwin-$s && `
+            + `echo "$h  new" | shasum -a 256 -c - >/dev/null && chmod 700 new && `
+            + `exec ./new setup http://${at} ${key}${called}; echo "The download did not work. This Mac has to be in the same network as the panel. If it is, copy the command again."'`,
+    },
+    'Linux': {
+        needs: ['linux-amd64'], how: 'Open a terminal and paste this:',
+        // printf: on a computer that others use too, they can see how a program was called, but not what comes through a pipe
+        command: (at, key, called, sum) => `printf '%s\\n' 'http://${at} ${key}${called}' | `
+            + `sh -c 'cd; mkdir -p .tokentanks; cd .tokentanks && rm -f new && u=http://${at}:81/linux-amd64 && `
+            + `{ curl -fsSy30 --connect-timeout 9 -o new $u || wget -qT9 -t1 -O new $u; } && `
+            + `echo "${sum}  new" | sha256sum -c >/dev/null && chmod 700 new && `
+            + `exec ./new setup -; echo "The download did not work. This computer has to be in the same network as the panel. If it is, copy the command again."'`,
+    },
+    'Workstation over SSH': {
+        needs: ['linux-amd64'], how: 'Paste this on a computer that is set up already, and from which you connect to the workstation:',
+        command: (at, key, called) => `~/.tokentanks/tokentanks-reporter workstation ${typed('station') || 'NAME'}${called}`,
+    },
+    'Always-on server': {
+        needs: ['linux-amd64'], how: 'The panel can call a Linux server by itself, from nearly any network. To set that up, paste this on a computer '
+            + 'that is set up already, is in the panel\'s network, and connects to the server with ssh. Then touch "Yes, use it" on the panel:',
+        command: (at, key, called) => `~/.tokentanks/tokentanks-reporter server ${typed('station') || 'NAME'}${called}`,
+    },
+};
+
+// What may stand in the two fields, because it goes into a command. ssh takes what begins with - for an option, and PowerShell
+// changes what begins with @
+const allowed = {station: /^\w[\w.@:-]*$/, called: /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._-]*$/u};
+const problems = {station: 'What you type after ssh can have only letters, digits and . _ - @ : here.',
+    called: 'The name on the panel can have only letters, digits, spaces and . _ - here.'};
+
+// What was typed, if it is allowed
+function typed(field) {
+    const text = $(field).value.trim();
+    return allowed[field].test(text) ? text : '';
+}
+
+function openTab(tab) {
+    for (const t of $('tabs').children) {
+        t.ariaSelected = t === tab;
+        t.tabIndex = t === tab ? 0 : -1;
+    }
+    $('ready').ariaLabel = tab.textContent;
+    if (state) drawCommand();
+}
+
+function turnTab(event) {
+    const next = {ArrowRight: 'nextElementSibling', ArrowLeft: 'previousElementSibling'}[event.key];
+    if (!event.target[next]) return;
+    event.target[next].focus();
+    openTab(event.target[next]);
+}
+
+function drawCommand() {
+    const name = $('tabs').querySelector('[aria-selected=true]').textContent, system = systems[name];
+    const server = name.includes('server'), over = server || name.includes('SSH');
+    const sums = system.needs.map(s => state.programs?.systems.find(p => p.system === s)?.sha256), missing = sums.includes(undefined);
+    put($('missing'), missing ? `The panel has no reporter for ${over ? 'Linux' : name}, so there is no command.` : '');
+    $('ready').hidden = missing;
+    $('over').hidden = !over;
+    put($('which'), `Name of the ${server ? 'server' : 'workstation'}`);
+    put($('when'), server ? 'whenever the server runs. The panel gets a key there that can start only the reporter' : 'whenever you sign in');
+    put($('there'), over ? `, type on the ${server ? 'server' : 'workstation'}` : '');
+    const odd = [over && 'station', 'called'].find(field => field && $(field).value.trim() && !typed(field));
+    put($('odd'), odd ? problems[odd] : '');
+    $('copy').disabled = !!odd || over && !typed('station');
+    put($('how'), system.how);
+    const command = system.command(state.address, state.key, typed('called') && ' ' + typed('called'), ...sums);
+    if ($('command').textContent !== command) $('copy').textContent = 'Copy the command'; // "Copied" was about the one before
+    put($('command'), command);
+}
+
+function copy(button) {
+    const text = document.createElement('textarea'); // without https, there is no newer way
+    text.value = $('command').textContent;
+    text.readOnly = true; // or a phone opens its keyboard
+    text.style.cssText = 'position: fixed; top: 0; opacity: 0; font-size: 16px';
+    document.body.append(text);
+    text.select();
+    text.setSelectionRange(0, text.value.length); // for the iPhone
+    const done = document.execCommand('copy');
+    text.remove();
+    button.focus();
+    if (!done) getSelection().selectAllChildren($('command')); // to be copied by hand
+    button.textContent = done ? 'Copied' : 'Not copied';
+    clearTimeout(button.timer);
+    button.timer = setTimeout(() => button.textContent = 'Copy the command', 3000);
+}
+
+// ---- Time zones ----
+
+const zones = {
+// <zones>
+'GMT0': 'Africa/Abidjan Africa/Accra Africa/Bamako Africa/Banjul Africa/Bissau Africa/Conakry Africa/Dakar Africa/Freetown Africa/Lome Africa/Monrovia Africa/Nouakchott Africa/Ouagadougou Africa/Sao_Tome America/Danmarkshavn Atlantic/Reykjavik Atlantic/St_Helena',
+'EAT-3': 'Africa/Addis_Ababa Africa/Asmara Africa/Dar_es_Salaam Africa/Djibouti Africa/Kampala Africa/Mogadishu Africa/Nairobi Indian/Antananarivo Indian/Comoro Indian/Mayotte',
+'CET-1': 'Africa/Algiers Africa/Tunis',
+'WAT-1': 'Africa/Bangui Africa/Brazzaville Africa/Douala Africa/Kinshasa Africa/Lagos Africa/Libreville Africa/Luanda Africa/Malabo Africa/Ndjamena Africa/Niamey Africa/Porto-Novo',
+'CAT-2': 'Africa/Blantyre Africa/Bujumbura Africa/Gaborone Africa/Harare Africa/Juba Africa/Khartoum Africa/Kigali Africa/Lubumbashi Africa/Lusaka Africa/Maputo Africa/Windhoek',
+'EET-2EEST,M4.5.5/0,M10.5.4/24': 'Africa/Cairo',
+'<+00>0': 'Africa/Casablanca Africa/El_Aaiun',
+'CET-1CEST,M3.5.0,M10.5.0/3': 'Africa/Ceuta Arctic/Longyearbyen Europe/Amsterdam Europe/Andorra Europe/Belgrade Europe/Berlin Europe/Bratislava Europe/Brussels Europe/Budapest Europe/Busingen Europe/Copenhagen Europe/Gibraltar Europe/Ljubljana Europe/Luxembourg Europe/Madrid Europe/Malta Europe/Monaco Europe/Oslo Europe/Paris Europe/Podgorica Europe/Prague Europe/Rome Europe/San_Marino Europe/Sarajevo Europe/Skopje Europe/Stockholm Europe/Tirane Europe/Vaduz Europe/Vatican Europe/Vienna Europe/Warsaw Europe/Zagreb Europe/Zurich',
+'SAST-2': 'Africa/Johannesburg Africa/Maseru Africa/Mbabane',
+'EET-2': 'Africa/Tripoli Europe/Kaliningrad',
+'HST10HDT,M3.2.0,M11.1.0': 'America/Adak',
+'AKST9AKDT,M3.2.0,M11.1.0': 'America/Anchorage America/Juneau America/Metlakatla America/Nome America/Sitka America/Yakutat',
+'AST4': 'America/Anguilla America/Antigua America/Aruba America/Barbados America/Blanc-Sablon America/Curacao America/Dominica America/Grenada America/Guadeloupe America/Kralendijk America/Lower_Princes America/Marigot America/Martinique America/Montserrat America/Port_of_Spain America/Puerto_Rico America/Santo_Domingo America/St_Barthelemy America/St_Kitts America/St_Lucia America/St_Thomas America/St_Vincent America/Tortola',
+'<-03>3': 'America/Araguaina America/Argentina/Buenos_Aires America/Argentina/Catamarca America/Argentina/Cordoba America/Argentina/Jujuy America/Argentina/La_Rioja America/Argentina/Mendoza America/Argentina/Rio_Gallegos America/Argentina/Salta America/Argentina/San_Juan America/Argentina/San_Luis America/Argentina/Tucuman America/Argentina/Ushuaia America/Asuncion America/Bahia America/Belem America/Cayenne America/Coyhaique America/Fortaleza America/Maceio America/Montevideo America/Paramaribo America/Punta_Arenas America/Recife America/Santarem America/Sao_Paulo Antarctica/Palmer Antarctica/Rothera Atlantic/Stanley',
+'EST5': 'America/Atikokan America/Cancun America/Cayman America/Jamaica America/Panama America/Winnipeg',
+'CST6': 'America/Bahia_Banderas America/Belize America/Chihuahua America/Costa_Rica America/Edmonton America/El_Salvador America/Guatemala America/Inuvik America/Managua America/Merida America/Mexico_City America/Monterrey America/Regina America/Swift_Current America/Tegucigalpa',
+'<-04>4': 'America/Boa_Vista America/Campo_Grande America/Caracas America/Cuiaba America/Guyana America/La_Paz America/Manaus America/Porto_Velho',
+'<-05>5': 'America/Bogota America/Eirunepe America/Guayaquil America/Lima America/Rio_Branco',
+'MST7MDT,M3.2.0,M11.1.0': 'America/Boise America/Cambridge_Bay America/Ciudad_Juarez America/Denver',
+'CST6CDT,M3.2.0,M11.1.0': 'America/Chicago America/Indiana/Knox America/Indiana/Tell_City America/Matamoros America/Menominee America/North_Dakota/Beulah America/North_Dakota/Center America/North_Dakota/New_Salem America/Ojinaga America/Rankin_Inlet America/Resolute',
+'MST7': 'America/Creston America/Dawson America/Dawson_Creek America/Fort_Nelson America/Hermosillo America/Mazatlan America/Phoenix America/Vancouver America/Whitehorse',
+'EST5EDT,M3.2.0,M11.1.0': 'America/Detroit America/Grand_Turk America/Indiana/Indianapolis America/Indiana/Marengo America/Indiana/Petersburg America/Indiana/Vevay America/Indiana/Vincennes America/Indiana/Winamac America/Iqaluit America/Kentucky/Louisville America/Kentucky/Monticello America/Nassau America/New_York America/Port-au-Prince America/Toronto',
+'AST4ADT,M3.2.0,M11.1.0': 'America/Glace_Bay America/Goose_Bay America/Halifax America/Moncton America/Thule Atlantic/Bermuda',
+'CST5CDT,M3.2.0/0,M11.1.0/1': 'America/Havana',
+'PST8PDT,M3.2.0,M11.1.0': 'America/Los_Angeles America/Tijuana',
+'<-03>3<-02>,M3.2.0,M11.1.0': 'America/Miquelon',
+'<-02>2': 'America/Noronha Atlantic/South_Georgia',
+'<-02>2<-01>,M3.5.0/0,M10.5.0/0': 'America/Nuuk America/Scoresbysund',
+'<-04>4<-03>,M9.1.6/24,M4.1.6/24': 'America/Santiago',
+'NST3:30NDT,M3.2.0,M11.1.0': 'America/St_Johns',
+'<+08>-8': 'Antarctica/Casey Asia/Brunei Asia/Irkutsk Asia/Kuala_Lumpur Asia/Kuching Asia/Singapore Asia/Ulaanbaatar',
+'<+07>-7': 'Antarctica/Davis Asia/Bangkok Asia/Barnaul Asia/Ho_Chi_Minh Asia/Hovd Asia/Krasnoyarsk Asia/Novokuznetsk Asia/Novosibirsk Asia/Phnom_Penh Asia/Tomsk Asia/Vientiane Indian/Christmas',
+'<+10>-10': 'Antarctica/DumontDUrville Asia/Ust-Nera Asia/Vladivostok Pacific/Chuuk Pacific/Port_Moresby',
+'AEST-10AEDT,M10.1.0,M4.1.0/3': 'Antarctica/Macquarie Australia/Hobart Australia/Melbourne Australia/Sydney',
+'<+05>-5': 'Antarctica/Mawson Antarctica/Vostok Asia/Almaty Asia/Aqtau Asia/Aqtobe Asia/Ashgabat Asia/Atyrau Asia/Dushanbe Asia/Oral Asia/Qostanay Asia/Qyzylorda Asia/Samarkand Asia/Tashkent Asia/Yekaterinburg Indian/Kerguelen Indian/Maldives',
+'NZST-12NZDT,M9.5.0,M4.1.0/3': 'Antarctica/McMurdo Pacific/Auckland',
+'<+03>-3': 'Antarctica/Syowa Asia/Aden Asia/Amman Asia/Baghdad Asia/Bahrain Asia/Damascus Asia/Kuwait Asia/Qatar Asia/Riyadh Europe/Istanbul Europe/Minsk',
+'<+00>0<+02>-2,M3.5.0/1,M10.5.0/3': 'Antarctica/Troll',
+'<+12>-12': 'Asia/Anadyr Asia/Kamchatka Pacific/Fiji Pacific/Funafuti Pacific/Kwajalein Pacific/Majuro Pacific/Nauru Pacific/Tarawa Pacific/Wake Pacific/Wallis',
+'<+04>-4': 'Asia/Baku Asia/Dubai Asia/Muscat Asia/Tbilisi Asia/Yerevan Europe/Astrakhan Europe/Samara Europe/Saratov Europe/Ulyanovsk Indian/Mahe Indian/Mauritius Indian/Reunion',
+'EET-2EEST,M3.5.0/0,M10.5.0/0': 'Asia/Beirut',
+'<+06>-6': 'Asia/Bishkek Asia/Dhaka Asia/Omsk Asia/Thimphu Asia/Urumqi Indian/Chagos',
+'<+09>-9': 'Asia/Chita Asia/Dili Asia/Khandyga Asia/Yakutsk Pacific/Palau',
+'<+0530>-5:30': 'Asia/Colombo',
+'EET-2EEST,M3.5.0/3,M10.5.0/4': 'Asia/Famagusta Asia/Nicosia Europe/Athens Europe/Bucharest Europe/Chisinau Europe/Helsinki Europe/Kyiv Europe/Mariehamn Europe/Riga Europe/Sofia Europe/Tallinn Europe/Vilnius',
+'EET-2EEST,M3.4.4/50,M10.4.4/50': 'Asia/Gaza Asia/Hebron',
+'HKT-8': 'Asia/Hong_Kong',
+'WIB-7': 'Asia/Jakarta Asia/Pontianak',
+'WIT-9': 'Asia/Jayapura',
+'IST-2IDT,M3.4.4/26,M10.5.0': 'Asia/Jerusalem',
+'<+0430>-4:30': 'Asia/Kabul',
+'PKT-5': 'Asia/Karachi',
+'<+0545>-5:45': 'Asia/Kathmandu',
+'IST-5:30': 'Asia/Kolkata',
+'CST-8': 'Asia/Macau Asia/Shanghai Asia/Taipei',
+'<+11>-11': 'Asia/Magadan Asia/Sakhalin Asia/Srednekolymsk Pacific/Bougainville Pacific/Efate Pacific/Guadalcanal Pacific/Kosrae Pacific/Noumea Pacific/Pohnpei',
+'WITA-8': 'Asia/Makassar',
+'PST-8': 'Asia/Manila',
+'KST-9': 'Asia/Pyongyang Asia/Seoul',
+'<+0330>-3:30': 'Asia/Tehran',
+'JST-9': 'Asia/Tokyo',
+'<+0630>-6:30': 'Asia/Yangon Indian/Cocos',
+'<-01>1<+00>,M3.5.0/0,M10.5.0/1': 'Atlantic/Azores',
+'WET0WEST,M3.5.0/1,M10.5.0': 'Atlantic/Canary Atlantic/Faroe Atlantic/Madeira Europe/Lisbon',
+'<-01>1': 'Atlantic/Cape_Verde',
+'ACST-9:30ACDT,M10.1.0,M4.1.0/3': 'Australia/Adelaide Australia/Broken_Hill',
+'AEST-10': 'Australia/Brisbane Australia/Lindeman',
+'ACST-9:30': 'Australia/Darwin',
+'<+0845>-8:45': 'Australia/Eucla',
+'<+1030>-10:30<+11>-11,M10.1.0,M4.1.0': 'Australia/Lord_Howe',
+'AWST-8': 'Australia/Perth',
+'UTC0': 'Etc/UTC',
+'GMT0IST,M3.5.0/1,M10.5.0': 'Europe/Dublin',
+'GMT0BST,M3.5.0/1,M10.5.0': 'Europe/Guernsey Europe/Isle_of_Man Europe/Jersey Europe/London',
+'MSK-3': 'Europe/Kirov Europe/Moscow Europe/Simferopol Europe/Volgograd',
+'<+13>-13': 'Pacific/Apia Pacific/Fakaofo Pacific/Kanton Pacific/Tongatapu',
+'<+1245>-12:45<+1345>,M9.5.0/2:45,M4.1.0/3:45': 'Pacific/Chatham',
+'<-06>6<-05>,M9.1.6/22,M4.1.6/22': 'Pacific/Easter',
+'<-06>6': 'Pacific/Galapagos',
+'<-09>9': 'Pacific/Gambier',
+'ChST-10': 'Pacific/Guam Pacific/Saipan',
+'HST10': 'Pacific/Honolulu',
+'<+14>-14': 'Pacific/Kiritimati',
+'<-0930>9:30': 'Pacific/Marquesas',
+'SST11': 'Pacific/Midway Pacific/Pago_Pago',
+'<-11>11': 'Pacific/Niue',
+'<+11>-11<+12>,M10.1.0,M4.1.0/3': 'Pacific/Norfolk',
+'<-08>8': 'Pacific/Pitcairn',
+'<-10>10': 'Pacific/Rarotonga Pacific/Tahiti',
+// </zones>
+};
+const rules = {}; // for each zone
+for (const rule in zones) for (const zone of zones[rule].split(' ')) rules[zone] = rule;
+const plain = zone => zone.replaceAll('_', ' ');
+$('zone').append(...Object.keys(rules).sort().map(zone => new Option(plain(zone), zone)));
+const said = Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''; // not every browser tells
+// Chrome and Edge give some zones by an older name, such as Asia/Calcutta, also when asked with the name in the list. A browser that does
+// not know a young zone yet throws
+const nameOf = zone => { try { return Intl.DateTimeFormat('en', {timeZone: zone}).resolvedOptions().timeZone; } catch { return ''; } };
+const own = rules[said] || !said ? said : Object.keys(rules).find(zone => nameOf(zone) === said) ?? said;
+$('own').textContent = `Use ${plain(own)}, as on this device`;
+
+const halves = Array.from({length: 48}, (_, i) => `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
+for (const id of ['from', 'until']) $(id).append(...halves.map((time, i) => new Option(time, i)));
+
+// ---- Start ----
+
+const here = /Mac/.test(navigator.platform) ? 1 : /Linux x/.test(navigator.platform) ? 2 : 0;
+openTab($('tabs').children[here]);
+takePin();
+onhashchange = takePin;
+document.onvisibilitychange = look;
+setInterval(look, 3000);
+</script>
+</body>
+</html>

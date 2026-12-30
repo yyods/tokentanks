@@ -1,0 +1,99 @@
+CONFIG_IDF_TARGET="esp32p4"
+
+# For chips of revision v3.1 or newer (tested on v3.2). Firmware for older revisions does not run on them, nor this one on older chips
+# CONFIG_ESP32P4_SELECTS_REV_LESS_V3 is not set
+CONFIG_ESP32P4_REV_MIN_301=y
+
+# Flash and PSRAM
+CONFIG_ESPTOOLPY_FLASHSIZE_32MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_PARTITION_TABLE_OFFSET=0x9000
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_SPEED_200M=y
+CONFIG_SPIRAM_USE_MALLOC=y
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=16384
+# Most of this project's own variables are there, too (main/linker.lf)
+CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
+CONFIG_CACHE_L2_CACHE_256KB=y
+CONFIG_CACHE_L2_CACHE_LINE_128B=y
+
+# System
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+CONFIG_FREERTOS_HZ=1000
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
+# This task sends all Wi-Fi commands (network.c)
+CONFIG_ESP_SYSTEM_EVENT_TASK_STACK_SIZE=6144
+# Each report makes six events, and Wi-Fi uses the same queue. While that task waits for the C6, the queue must not fill up
+CONFIG_ESP_SYSTEM_EVENT_QUEUE_SIZE=64
+CONFIG_HTTPD_SERVER_EVENT_POST_TIMEOUT=0
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+# The readings' files need no time of their own. Writing one could fail without a word
+CONFIG_LITTLEFS_USE_MTIME=n
+# Restart when something hangs for half a minute
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=30
+CONFIG_ESP_TASK_WDT_PANIC=y
+CONFIG_LWIP_SNTP_MAX_SERVERS=2
+CONFIG_LWIP_LOCAL_HOSTNAME="tokentanks"
+# The default of 10 is tight for the two web servers, internet time and ping together
+CONFIG_LWIP_MAX_SOCKETS=20
+# So many computers can ask at the same moment (server.c). With the default of 6, the others were turned away
+CONFIG_LWIP_TCP_ACCEPTMBOX_SIZE=12
+# lwIP's own checks end the program when a device shrinks its window to nothing at the wrong moment. Without them, it copes
+CONFIG_LWIP_ESP_LWIP_ASSERT=n
+# The panel only has to be found as tokentanks.local, and only over Wi-Fi
+CONFIG_MDNS_MAX_INTERFACES=1
+CONFIG_MDNS_MAX_SERVICES=1
+CONFIG_MDNS_MULTIPLE_INSTANCE=n
+CONFIG_MDNS_PREDEF_NETIF_AP=n
+CONFIG_MDNS_PREDEF_NETIF_ETH=n
+CONFIG_MDNS_ENABLE_CONSOLE_CLI=n
+CONFIG_MDNS_ENABLE_BROWSE=n
+CONFIG_MDNS_TASK_CREATE_FROM_SPIRAM=y
+CONFIG_MDNS_MEMORY_ALLOC_SPIRAM=y
+
+# For libssh (line.c): several tasks use the same crypto library, so it needs locks
+CONFIG_MBEDTLS_THREADING_C=y
+CONFIG_MBEDTLS_THREADING_PTHREAD=y
+CONFIG_MBEDTLS_THREADING_ALT=n
+# When the chip's unit for ECDSA starts anew, it can spoil a checksum that another task makes. ESP-IDF 5.5.6 has the repair
+CONFIG_MBEDTLS_HARDWARE_ECDSA_VERIFY=n
+# The driver of this unit can spoil the memory next to its own (github.com/espressif/esp-idf/issues/19580), and libssh would use it for each packet
+CONFIG_MBEDTLS_HARDWARE_AES=n
+
+# After an update, start the previous version again when the new one does not confirm itself
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+# Keep the last crash in flash. It can contain the Wi-Fi password: read it only into local/
+CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
+
+# Display: LVGL through the Waveshare board package
+CONFIG_BSP_LCD_DPI_BUFFER_NUMS=3
+CONFIG_BSP_LCD_COLOR_FORMAT_RGB565=y
+# The display's interrupt also runs while flash is written. Measured: without this, 274 writes made 525 pictures late, with it none
+CONFIG_LCD_DSI_ISR_CACHE_SAFE=y
+CONFIG_LV_OS_FREERTOS=y
+CONFIG_LV_USE_CLIB_MALLOC=y
+CONFIG_LV_USE_CLIB_STRING=y
+CONFIG_LV_USE_CLIB_SPRINTF=y
+CONFIG_LV_USE_QRCODE=y
+CONFIG_LV_BUILD_EXAMPLES=n
+CONFIG_LV_BUILD_DEMOS=n
+
+# Wi-Fi: the ESP32-C6 does the radio work, connected over SDIO
+CONFIG_ESP_WIFI_REMOTE_LIBRARY_HOSTED=y
+CONFIG_ESP_HOSTED_SDIO_HOST_INTERFACE=y
+CONFIG_ESP_HOSTED_SDIO_4_BIT_BUS=y
+CONFIG_ESP_HOSTED_SDIO_CLOCK_FREQ_KHZ=40000
+CONFIG_ESP_HOSTED_SDIO_RESET_ACTIVE_HIGH=y
+CONFIG_ESP_HOSTED_SDIO_GPIO_RESET_SLAVE=54
+CONFIG_ESP_HOSTED_SDIO_PIN_CLK=18
+CONFIG_ESP_HOSTED_SDIO_PIN_CMD=19
+CONFIG_ESP_HOSTED_SDIO_PIN_D0=14
+CONFIG_ESP_HOSTED_SDIO_PRIV_PIN_D1_4BIT_BUS=15
+CONFIG_ESP_HOSTED_SDIO_PIN_D2=16
+CONFIG_ESP_HOSTED_SDIO_PIN_D3=17
+
+# For LVGL's symbols, such as Backspace. All other characters come from firmware/main/fonts
+CONFIG_LV_FONT_MONTSERRAT_20=y
+CONFIG_LV_FONT_MONTSERRAT_28=y

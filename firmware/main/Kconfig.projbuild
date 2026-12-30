@@ -1,0 +1,11 @@
+menu "TokenTanks"
+
+    config TOKENTANKS_DEBUG
+        bool "Commands over the serial port"
+        default n
+        select LV_USE_SNAPSHOT
+        help
+            Lets tools/board.py save a screenshot, show the status and enter the Wi-Fi settings.
+            On in debug builds (sdkconfig.debug), off in release builds.
+
+endmenu

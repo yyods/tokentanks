@@ -1,0 +1,18 @@
+// ESP-IDF's own mbedtls in one piece, for tests on this computer. The pragma keeps our strict warnings away from it
+#pragma GCC system_header
+#define MBEDTLS_CONFIG_FILE "mbedtls_parts.h"
+#include "asn1parse.c"
+#include "asn1write.c"
+#include "bignum.c"
+#include "bignum_core.c"
+#include "constant_time.c"
+#include "md.c"
+#include "oid.c"
+#include "pk.c"
+#include "pk_wrap.c"
+#include "pkparse.c"
+#include "platform.c"
+#include "platform_util.c"
+#include "rsa.c"
+#include "rsa_alt_helpers.c"
+#include "sha256.c"

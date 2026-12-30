@@ -1,0 +1,20 @@
+# The variables of these files are in the PSRAM, because the memory inside is short: Wi-Fi, flash and display need it (BOARD.md,
+# "Internal memory"). No interrupt and no hardware uses them. display.c, network.c and touch.c stay inside because of theirs.
+# ESP-IDF knows only the names that are defined here or there, and ignores any other without a word: look at the map after a change
+[scheme:tokentanks_psram]
+entries:
+    bss -> extern_ram
+    common -> extern_ram
+
+[mapping:tokentanks]
+archive: libmain.a
+entries:
+    accounts (tokentanks_psram)
+    chart (tokentanks_psram)
+    detail_screen (tokentanks_psram)
+    diagnostics_screen (tokentanks_psram)
+    home_screen (tokentanks_psram)
+    server (tokentanks_psram)
+    settings (tokentanks_psram)
+    status (tokentanks_psram)
+    wifi_screen (tokentanks_psram)
