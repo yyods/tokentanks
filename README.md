@@ -3,12 +3,14 @@
 A desk panel that shows how much is left on each of your Claude and ChatGPT accounts, and whether it will last until it
 resets. You make it yourself: this software goes onto a ready-made board with a 7-inch touchscreen.
 
-I work on several computers, and what I use on one of them counts against the same weekly limit on all the others. So
-no single screen told me how much was left. Now one look at my desk does.
+I work on several computers, and all of them use up the same weekly limits. To see how much was left, I had to stop and
+look it up. Now one look at my desk is enough.
 
-![Four tanks side by side, each with a name, a large number and a reset time. Two are blue, one is amber, one is red.](docs/images/home.png)
+![A 7-inch touchscreen on a small white stand. It shows four tanks side by side, each with a name, a large number and a reset time. Two are blue, one is amber, one is red.](docs/images/panel-on-desk.jpg)
 
-*The panel's home screen, with made-up accounts.*
+*My panel on my desk. The real screen shows private data, so I put
+[one of the panel's own screenshots](docs/images/home.png) into this photo. The accounts, the date and the time in it are made
+up. The screens of the two laptops are painted over. Nothing has to be wired: the breadboard belongs to another project.*
 
 Each account is a tank:
 
@@ -19,11 +21,11 @@ Each account is a tank:
 - **The color** sums it up. Red has 10% or less left. Amber is more than 10 points below the line, and will probably run
   out early. Blue is on pace or better, or only a little below the line.
 - **Gray** means that the number cannot be trusted now: it is more than an hour old, or the panel has had no Wi-Fi for
-  10 minutes. After about 20 minutes without news, the tank already says from when its number is. An empty outline marked
+  10 minutes. After about 20 minutes without news, the tank already shows the time of its last number. An empty outline marked
   "Reset" means that the week is over, and that no new number has come yet.
 
-Tap a tank to see when it will run out at your pace, how the week went, and, for Claude, roughly which computer used how
-much:
+Tap a tank to see when it will run out at your pace, how the week has gone so far, and, for Claude, roughly which computer
+used how much. The accounts and computers in this picture are made up, too:
 
 ![The details of one account: "Runs out Monday 11:30", a chart of the week with a dashed forecast, and bars for three computers.](docs/images/details.png)
 
@@ -37,10 +39,10 @@ The panel shows up to four accounts: Claude with a subscription, and ChatGPT wit
 There are many small displays for these limits. [Clawdmeter](https://github.com/HermannBjorgvin/Clawdmeter) is a
 popular one. Two things are special here:
 
-- **It can call your own Linux server over SSH,** and get the numbers there. So it works with all your computers off, and no
-  login of an account is on the panel. I found no other display that calls a server this way. It is made to do so away from
-  home, too, in any 2.4 GHz Wi-Fi that lets SSH through, and that wants no user name and no sign-in on a web page. If you
-  have no server, your computers send the numbers over Wi-Fi while they are awake.
+- **It can call your own Linux server over SSH,** and get the numbers there. So it works with all your other computers off,
+  and no login of an account is on the panel. I found no other display that calls a server this way. It is made to do so
+  away from home, too, in any 2.4 GHz Wi-Fi that lets SSH through, and that wants no user name and no sign-in on a web
+  page. If you have no server, your computers send the numbers over Wi-Fi while they are awake.
 - **Many of its automatic tests run on the real board:** the screens with simulated fingers, the way to the server with
   broken connections, and the updates with damaged files. Others test the rules, the settings page and the connection
   without a board.
@@ -50,14 +52,7 @@ popular one. Two things are special here:
 A small program, the *reporter*, runs on your computers, on your server, or on both. Every 10 minutes it asks the
 Claude Code and the Codex that are installed there for the limits, and sends them to the panel.
 
-```mermaid
-flowchart LR
-    subgraph home [Same network as the panel]
-        pc["Your computers<br/>Claude Code, Codex, reporter"] -- "numbers over Wi-Fi" --> panel["Panel"]
-    end
-    server["Your Linux server<br/>Claude Code, Codex, reporter"] -- "numbers" --> panel
-    panel -- "opens an SSH connection" --> server
-```
+![Diagram: in the home network, the computers with Claude Code, Codex and the reporter send numbers to the panel over Wi-Fi. The panel also calls a Linux server over SSH and gets the numbers from there. One of the two ways is enough.](docs/images/how-it-works.png)
 
 **Your logins stay where they are.** You sign in to Claude Code and Codex yourself, as always. The reporter only asks
 these programs for your numbers, and whose they are: Claude Code through its
@@ -74,8 +69,10 @@ to any other service. Apart from your server, the panel asks the internet only f
 
 - **The board:** [Waveshare ESP32-P4-WIFI6-Touch-LCD-7B](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-7B), with a
   7-inch touchscreen, 32 MB of flash and 32 MB of PSRAM. Its chip has to be revision v3.1 or newer. Mine is v3.2. This
-  firmware does not run on an older one, such as v1.3, so ask the seller before you buy. If you have the board already, the
-  backup below names its revision.
+  firmware does not run on an older one, such as v1.3. [Espressif sells v3.2](https://documentation.espressif.com/pcn202600801.pdf)
+  as ESP32-P4NRW32X, with an X at the end. On 30 December 2026,
+  [Waveshare's shop](https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-7b.htm) named that chip. If another shop does not
+  name it, ask before you buy. If you have the board already, the backup below names its revision.
 - **Wi-Fi with 2.4 GHz.** The board has no 5 GHz.
 - **To build it, a Windows computer** with Git, [ESP-IDF 5.5.5](https://github.com/espressif/idf-installer/releases/tag/offline-5.5.5)
   (exactly this version), and [Go](https://go.dev/dl/) 1.27 or newer. The code should also build on Linux and macOS, but the
@@ -89,27 +86,28 @@ to any other service. Apart from your server, the panel asks the internet only f
 
 Connect the board through its connector "USB TO UART". The Device Manager shows its port, here COM5. If it shows none,
 install the [driver for the CH343](https://www.wch-ic.com/downloads/CH343SER_EXE.html). Then open ESP-IDF's own PowerShell
-with the icon that its installer has put on the desktop, but not as administrator. Give these commands one by one, and go on
+with the icon that its installer has put on the desktop, but not as administrator. Run these commands one by one, and go on
 only when the one before has worked. The backup also names the revision of the chip. If that is below v3.1, stop there.
 
 ```powershell
-git clone https://github.com/yyods/tokentanks C:\tokentanks   # a short path: Windows limits their length
+git clone https://github.com/yyods/tokentanks C:\tokentanks
 cd C:\tokentanks
 $env:ESPPORT = 'COM5'
 
-python tools\backup_flash.py COM5 backup\factory.bin   # saves what is on the board now (6 minutes)
-tools\build_reporter.ps1                               # the programs for your computers, with their tests
+python tools\backup_flash.py COM5 backup\factory.bin   # saves what is on the board now
+tools\build_reporter.ps1                               # the programs for your computers
 tools\idf.ps1 -Release build                           # the firmware
-tools\idf.ps1 -Release erase-flash flash               # erases the board, then puts the firmware on it
-python tools\board.py programs                         # the panel then hands out the programs for your computers
+tools\idf.ps1 -Release erase-flash flash               # erases the board, then flashes it
+python tools\board.py programs                         # gives the programs to the panel
 ```
 
-- The first build takes about a quarter of an hour. It fetches the packages that it needs, and makes your own key for
-  updates, `local\update\key.pem`. Keep a copy of that file, and never publish it.
+- If you choose another folder, keep its path short, because Windows limits the length.
+- The backup takes about 6 minutes, and the first build about a quarter of an hour. That build fetches the packages that it
+  needs, and makes your own key for updates, `local\update\key.pem`. Keep a copy of that file, and never publish it.
 - Keep the backup private, because it can hold Wi-Fi details.
   [BOARD.md](docs/development/BOARD.md#backup) says how it goes back onto the board.
 - If PowerShell does not run scripts: `Set-ExecutionPolicy -Scope Process Bypass`.
-- If a test fails only because of something on your computer, `tools\build_reporter.ps1 -NoTests` builds without them.
+- `tools\build_reporter.ps1` also tests the programs. If a test fails only because of something on your computer, add `-NoTests`.
   Please tell me about it in an issue.
 - If the screen stays dark or something else does not work, `python tools\board.py log` restarts the panel and shows its log
   for 15 seconds.
@@ -142,7 +140,7 @@ Your computers keep the old reporter until you paste the command from the settin
 An account appears on the panel by itself as soon as its first number arrives. On the settings page you can name,
 reorder and remove accounts, and set the light at night:
 
-<img src="docs/images/page-accounts.png" width="380" align="top" alt="The settings page on a phone: a picture of the four tanks, and below it the accounts with buttons to move and edit them."> <img src="docs/images/page-computers.png" width="380" align="top" alt="Further down on the same page: a choice of systems, and the command that sets up a computer, with a button to copy it.">
+<img src="docs/images/page-accounts.png" width="380" align="top" alt="The settings page at the size of a phone: a picture of the four tanks, and below it the accounts with buttons to move and edit them."> <img src="docs/images/page-computers.png" width="380" align="top" alt="Further down on the same page: a choice of systems, and the command that sets up a computer, with a button to copy it.">
 
 On each computer, `~/.tokentanks/tokentanks-reporter check` shows the accounts that it finds, and `remove` in place of `check`
 undoes the setup. Only the folder `~/.tokentanks` stays, with the reporter's settings and the logins of further accounts. If
@@ -187,9 +185,9 @@ $env:CLAUDE_CONFIG_DIR = "$HOME\.tokentanks\claude\work"; try { claude auth logi
 
 ## What nobody has tried yet
 
-My panel has been in daily use since 30 December 2026. It runs my private version, which differs from this one in a few
-places. This one has passed its automatic tests on the same board, the one for updates in its short form (`--quick`). But
-only one panel exists, and so far, nobody has tried:
+My panel went into daily use on 30 December 2026. It runs my private version, which has a few parts that only I use. The
+public one has passed its automatic tests on the same board, the one for updates in its short form (`--quick`). But only one
+panel exists, and so far, nobody has tried:
 
 - to build a second one from this text. The very first start of an empty board was only simulated;
 - to let it run for two weeks without a restart, which is the goal;
@@ -261,13 +259,13 @@ for it, BOARD.md may save you some days.
 
 ## How it was made
 
-I wrote down what I wanted and made the decisions. [Claude Code](https://code.claude.com) wrote the code, the tests and
-most of these texts, and tested them on the real board. This repository is made from my private one, without my settings,
-notes and history, and without parts that only I use.
+I wrote down what I wanted and made the decisions. [Claude Code](https://code.claude.com) wrote the code and tested it on the
+real board. It also wrote the tests and most of these texts. This repository is made from my private one, without my
+settings, notes and history, and without parts that only I use.
 
 ## License
 
-[MIT](LICENSE). The fonts and the packages that the build needs have their own licenses: see [NOTICE.md](NOTICE.md).
+[MIT](LICENSE), except for the photo. The fonts and the packages that the build needs have their own licenses: see [NOTICE.md](NOTICE.md).
 
 This is an independent project. It is not affiliated with or endorsed by Anthropic, OpenAI, Waveshare or Espressif, and
 their names belong to them.

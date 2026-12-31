@@ -12,6 +12,8 @@ import time
 import esptool
 
 port, out = sys.argv[1], pathlib.Path(sys.argv[2])
+if out.exists():
+    sys.exit(f"{out} is there already, and it stays as it is. For another backup, choose another name.")
 TOTAL, BLOCK = 32 * 1024 * 1024, 1024 * 1024
 t0 = time.time()
 
