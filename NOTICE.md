@@ -35,7 +35,7 @@ others are in `firmware/managed_components`, each with its license:
 these packages, of the two fonts and of Go, and say that libssh is in it under the LGPL-2.1. libssh's license also gives the
 other person rights: they must be able to get libssh's source, and to put a changed libssh into the firmware. A link to this
 repository is not enough for that, because libssh is not in it. So pass on, together with the firmware, this repository in
-exactly the version that you built, with your own changes but without the photo named above, and the folder
+exactly the version that you built, with your own changes but without the photo named above. Also pass on the folder
 `firmware/managed_components` from your build, which has the source of libssh. Section 6 of the LGPL-2.1 names other ways, such as
 a written offer. This repository contains no built firmware.
 

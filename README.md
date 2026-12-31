@@ -73,6 +73,7 @@ to any other service. Apart from your server, the panel asks the internet only f
   as ESP32-P4NRW32X, with an X at the end. On 30 December 2026,
   [Waveshare's shop](https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-7b.htm) named that chip. If another shop does not
   name it, ask before you buy. If you have the board already, the backup below names its revision.
+- **A small stand.** The one in the photo does not come with the board.
 - **Wi-Fi with 2.4 GHz.** The board has no 5 GHz.
 - **To build it, a Windows computer** with Git, [ESP-IDF 5.5.5](https://github.com/espressif/idf-installer/releases/tag/offline-5.5.5)
   (exactly this version), and [Go](https://go.dev/dl/) 1.27 or newer. The code should also build on Linux and macOS, but the
